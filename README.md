@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/icons/cratebit-detected-128.png" alt="CrateBit logo" width="128" height="128">
+</p>
+
 # CrateBit 1.0.0
 
 Chrome Manifest V3 extension for saving the Bandcamp track detected in the active tab. The local collection is shown as your Crate.
