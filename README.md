@@ -8,6 +8,12 @@ Chrome Manifest V3 extension for saving the Bandcamp track detected in the activ
 
 CrateBit is designed to support additional music platforms in the future. However, version 1.0.0 is supported exclusively on Bandcamp; other platforms are not included in this release.
 
+## Preview
+
+<p align="center">
+  <img src="assets/screenshots/cratebit-popup.png" alt="CrateBit popup showing a Bandcamp track and the local collection" width="358">
+</p>
+
 ## Highlights
 
 - `Alt + Space` shortcut to save without opening the popup.
