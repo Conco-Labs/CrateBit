@@ -1,0 +1,96 @@
+# CrateBit 1.0.0
+
+Chrome Manifest V3 extension for saving the Bandcamp track detected in the active tab. The local collection is shown as your Crate.
+
+CrateBit is designed to support additional music platforms in the future. However, version 1.0.0 is supported exclusively on Bandcamp; other platforms are not included in this release.
+
+## Highlights
+
+- `Alt + Space` shortcut to save without opening the popup.
+- Monochrome absolute-black and violet visual system.
+- Normal or detected CrateBit icon depending on whether a verifiable track is available.
+- Popup card with violet-treated cover art, title, artist, platform, and link.
+- Searchable, platform-filtered collection with compact rows and direct deletion.
+- No-player state that does not load or display collection controls.
+- Removed the diagnostic button and visible diagnostic output.
+
+Chrome may reject the suggested shortcut if the operating system or a corporate account reserves it. Check or reassign it in `chrome://extensions/shortcuts`.
+
+## Icons
+
+The PNG files used by Chrome are in `assets/icons/`:
+
+- Normal: `cratebit-normal-16.png`, `cratebit-normal-32.png`, `cratebit-normal-48.png`, `cratebit-normal-128.png`
+- Detected: `cratebit-detected-16.png`, `cratebit-detected-32.png`, `cratebit-detected-48.png`, `cratebit-detected-128.png`
+
+The detected assets preserve the supplied pixel C and violet `#C52BFF`. The normal assets are generated from the same geometry in gray for the no-track state.
+
+## Installation or update
+
+1. Export a CSV backup from the installed version.
+2. Keep the unpacked extension folder and replace its files with the contents of this version. Do not load it from a different folder if you want to preserve the extension ID and local data.
+3. In `chrome://extensions`, click **Update** on CrateBit.
+4. Reload any open Bandcamp tabs once to load the declared content scripts.
+5. Check the shortcut in `chrome://extensions/shortcuts`.
+
+The extension copies the legacy `musicBookmarks` key once into `crateBitTracks` without deleting or overwriting the old key. Existing tracks remain associated with the same Chrome profile and extension ID.
+
+## How it works
+
+- The popup uses only the active tab in its window. It does not select another tab because it is marked as audible or because of its URL.
+- Every click inspects the player DOM again. A song change does not reuse the previous result.
+- A paused player is supported as long as it still exposes an unambiguous track context.
+- On Discover, `#floating-player` is the stable source even when pausing removes the `currently-playing` classes.
+- Title, artist, and links are obtained from the same active context. Equivalent Discover duplicates are deduplicated.
+- If only an album link is available, the extension queries its public tracklist and requires an exact, unique match.
+- Resolution uses the `data-tralbum.trackinfo` published by Bandcamp (`title` + `title_link`) first, with the visible HTML as a fallback.
+- Comparison preserves `+` and `-` as significant title symbols. Slugs are never calculated: the individual `href` published by Bandcamp is used, including arbitrary suffixes such as `-7`.
+- The extension rejects album/Discover URLs, ambiguous matches, and track changes during resolution.
+- The card obtains its cover art from the player or public album metadata. If none is available, it displays a local placeholder.
+- The colored icon corresponds to that tab's player; a background tab does not change the active tab's state.
+- The CrateBit popup uses black and violet only. If no active Bandcamp player is detected, only the brand and no-player state are shown.
+- The crate list is flat and text-only; search, platform filtering, deletion, and export remain available without artwork thumbnails.
+
+## Tests
+
+Requires Node.js, with no external dependencies:
+
+```sh
+node --check cratebit-core.js
+node --check cratebit-flow.js
+node --check content.js
+node --check cratebit-background.js
+node --check popup.js
+node --test tests/*.test.js
+```
+
+Automated tests cover normalization, exact matching, Discover title variants, URL validation, duplicates, ambiguity, and song changes during resolution.
+
+## Manual tests on Bandcamp
+
+1. Open Bandcamp Discover, start a track, click save, and check the title, artist, and `/track/` URL.
+2. Switch to another song in the same player and save again; the second bookmark should be the new track.
+3. Repeat the steps with the player paused.
+4. Leave another Bandcamp tab or an audible tab open in the background; saving should still use the active tab.
+5. Test a track such as `003`, one with accents or hyphens, and one whose Discover text ends with `from <album>`.
+6. Check that the icon turns color when it detects the song and returns to its normal state on a non-Bandcamp tab.
+7. Press `Alt + Space` and check the notification without opening the popup.
+8. Verify an album page with a selected track and an individual `/track/` page.
+9. If the link cannot be resolved or is ambiguous, confirm that no new bookmark appears.
+10. Reload the extension and verify that the library, deletion, and CSV/TXT exports still work.
+
+Version 1.1.3 was verified on Discover with the built-in browser: pausing removed all `.currently-playing` elements, and the player continued to expose `Tricklemore Sea / Calibre` from `#floating-player`; after changing tracks, `Lockjaw / Nico` was observed, and the public album resolved to the individual permalink `https://mnshift.bandcamp.com/track/lockjaw-2`. Duplication between the floating bar (`Shapeshifter`) and focused card (`Shapeshifter from Shapeshifter EP`) was also fixed. For albums with a standard `#name-section h3` heading, `It Do Go Down — s8jfou` resolved to `https://s8jfou.bandcamp.com/track/it-do-go-down-2`.
+
+Version 1.2.1 was verified with Wirewound's public `Discharger` album: `Discharger ++0000--` exclusively selected the published link `https://kaer-uiks.bandcamp.com/track/discharger-0000-7`, without colliding with the other symbolic variants of the same title.
+
+Version 1.2.2 decouples the detected card from resolution. Therefore, the popup shows the observed song even if the link takes too long or fails, and Save can report the error without clearing the card. Resolution queries Bandcamp's structured data to obtain the exact track link.
+
+## Privacy and managed environments
+
+See the [CrateBit Privacy Policy](PRIVACY.md) for the complete disclosure used for Chrome Web Store distribution.
+
+There are no accounts, analytics, telemetry, remote code, or external storage. The collection is kept locally in Chrome. When resolving an album, that Bandcamp URL is read publicly using `fetch(..., { credentials: "omit" })`; no bookmarks or user data are sent.
+
+The `notifications` permission is only used to display the shortcut result. The `chrome.downloads` API is exclusively used to export CSV/TXT files. Loading the extension from an unpacked folder does not upload anything over the network. There is no `chrome.scripting.executeScript`, `eval`, or dynamic injection. A DLP warning during **Load unpacked** may be triggered by the corporate agent observing the local read and should not be hidden.
+
+For managed use, the IT department can review the manifest's static permissions and distribute or authorize the extension and its stable ID through policy. If the agent requires an exception, it should be administered as an application or extension-folder authorization while keeping DLP policies active.

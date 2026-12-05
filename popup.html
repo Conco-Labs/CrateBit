@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CrateBit</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <header class="brand">
+      <div class="brand-lockup">
+        <img class="brand-mark" src="assets/icons/cratebit-detected-128.png" alt="">
+        <div>
+          <h1>Cratebit</h1>
+          <p class="subtitle">DIG · SAVE · COLLECT</p>
+        </div>
+      </div>
+      <span class="version">v1.0.0</span>
+    </header>
+    <section id="playerState" class="now" hidden>
+      <div class="eyebrow"><span class="pixel-square"></span>NOW PLAYING</div>
+      <article id="trackCard" class="track-card" hidden>
+        <div class="cover">
+          <img id="coverImage" alt="" hidden>
+          <div id="coverPlaceholder" class="cover-placeholder" aria-hidden="true">♪</div>
+        </div>
+        <div class="track-details">
+          <div id="trackTitle" class="track-card-title"></div>
+          <div id="trackArtist" class="track-card-artist"></div>
+          <div id="trackPlatform" class="track-card-platform"></div>
+          <a id="trackLink" class="track-card-link" href="#" target="_blank" rel="noopener noreferrer"></a>
+        </div>
+      </article>
+      <button id="saveBtn" class="primary">+ SAVE TO CRATE</button>
+      <div id="status" role="status" aria-live="polite"></div>
+    </section>
+    <section id="noPlayerState" class="no-player">
+      <div class="no-player-icon" aria-hidden="true">C</div>
+      <p>NO ACTIVE BANDCAMP PLAYER</p>
+    </section>
+    <section id="library" class="library" hidden>
+      <div class="section-heading">
+        <h2>CRATE (<span id="count">0</span>)</h2>
+        <div class="library-tools">
+          <button id="searchToggleBtn" class="icon-button" aria-label="Search crate">⌕</button>
+          <select id="platformFilter" aria-label="Filter by platform">
+            <option value="">ALL</option>
+          </select>
+          <button id="refreshBtn" class="icon-button" aria-label="Refresh crate">↻</button>
+        </div>
+      </div>
+      <input id="searchInput" class="search-input" type="search" placeholder="SEARCH TITLE / ARTIST / ALBUM" aria-label="Search saved tracks" hidden>
+      <div id="records" class="records"></div>
+      <div class="export-zone">
+        <button id="csvBtn" class="export-button"><span aria-hidden="true">⇩</span> EXPORT CSV</button>
+        <button id="txtBtn" class="export-button"><span aria-hidden="true">⇩</span> EXPORT TXT</button>
+      </div>
+      <div class="storage-row">
+        <button id="clearBtn" class="text-button">CLEAR</button>
+      </div>
+    </section>
+  </main>
+  <script src="cratebit-core.js"></script>
+  <script src="cratebit-flow.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <g fill="none" stroke="#C52BFF" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter" shape-rendering="crispEdges">
+    <!-- Lid and handle -->
+    <path d="M4 6H20"/>
+    <path d="M9 6V4H15V6"/>
+    <!-- Pixel-stepped bin body -->
+    <path d="M6 8V19H7V21H17V19H18V8"/>
+    <!-- Interior ribs -->
+    <path d="M10 11V18"/>
+    <path d="M14 11V18"/>
+  </g>
+</svg>

@@ -1,0 +1,56 @@
+{
+  "manifest_version": 3,
+  "name": "CrateBit",
+  "version": "1.0.0",
+  "description": "CrateBit detects the track playing on Bandcamp and lets you quickly save track URL to a private local collection.",
+  "permissions": [
+    "storage",
+    "downloads",
+    "notifications"
+  ],
+  "host_permissions": [
+    "https://bandcamp.com/*",
+    "https://*.bandcamp.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://bandcamp.com/*",
+        "https://*.bandcamp.com/*"
+      ],
+      "js": [
+        "cratebit-core.js",
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "background": {
+    "service_worker": "cratebit-background.js"
+  },
+  "icons": {
+    "16": "assets/icons/cratebit-normal-16.png",
+    "32": "assets/icons/cratebit-normal-32.png",
+    "48": "assets/icons/cratebit-normal-48.png",
+    "128": "assets/icons/cratebit-normal-128.png"
+  },
+  "commands": {
+    "save-current-track": {
+      "suggested_key": {
+        "default": "Alt+Space",
+        "mac": "Alt+Space"
+      },
+      "description": "Save the current Bandcamp track"
+    }
+  },
+  "action": {
+    "default_title": "CrateBit",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "assets/icons/cratebit-normal-16.png",
+      "32": "assets/icons/cratebit-normal-32.png",
+      "48": "assets/icons/cratebit-normal-48.png",
+      "128": "assets/icons/cratebit-normal-128.png"
+    }
+  }
+}
