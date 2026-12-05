@@ -8,7 +8,7 @@ CrateBit is a Chrome Manifest V3 extension that bookmarks the Bandcamp track pag
 
 CrateBit is designed to support additional music platforms in the future. However, version 1.0.0 is supported exclusively on Bandcamp; other platforms are not included in this release.
 
-> **CrateBit saves only the individual Bandcamp track URL. It does not store title, artist, album, cover artwork, dates, audio, or other track data.** Playback and purchases continue on Bandcamp.
+> **CrateBit saves the Bandcamp track URL, title, artist, album, and saved date. It does not store cover artwork, audio, page URLs, or other track data.** Playback and purchases continue on Bandcamp.
 
 ## Preview
 
@@ -61,8 +61,8 @@ The extension copies the legacy `musicBookmarks` key once into `crateBitTracks` 
 - The card obtains a cover-art URL from the player or public album metadata. The image may be displayed from that URL, but the extension does not persist the artwork file in the collection. If no URL is available, it displays a local placeholder.
 - The toolbar icon becomes colored after an explicit invocation detects a player in the active tab. Because the extension has no persistent host access, it cannot watch playback changes before the user opens the popup or uses the shortcut.
 - The CrateBit popup uses black and violet only. If no active Bandcamp player is detected, only the brand and no-player state are shown.
-- The Crate is a flat, text-only list of individual Bandcamp track URLs. Search, deletion, and export work without metadata or artwork thumbnails.
-- Saving never intercepts, downloads, caches, or copies the audio stream. The only persisted value is the individual Bandcamp track URL.
+- The Crate is a flat, text-only list with each saved track's title, artist, album, date, and Bandcamp URL. It does not display or store artwork thumbnails.
+- Saving never intercepts, downloads, caches, or copies the audio stream. The persisted record is limited to URL, title, artist, album, and saved date.
 
 ## Tests
 
@@ -90,7 +90,7 @@ Automated tests cover normalization, exact matching, Discover title variants, UR
 7. Press `Alt + Space` and check the notification without opening the popup.
 8. Verify an album page with a selected track and an individual `/track/` page.
 9. If the link cannot be resolved or is ambiguous, confirm that no new link record appears.
-10. Reload the extension and verify that the URL-only collection, deletion, and CSV/TXT URL exports still work.
+10. Reload the extension and verify that the list restores each saved URL, title, artist, album, and date, and that deletion and CSV/TXT exports still work.
 
 Version 1.1.3 was verified on Discover with the built-in browser: pausing removed all `.currently-playing` elements, and the player continued to expose `Tricklemore Sea / Calibre` from `#floating-player`; after changing tracks, `Lockjaw / Nico` was observed, and the public album metadata resolved to the individual permalink `https://mnshift.bandcamp.com/track/lockjaw-2`. Duplication between the floating bar (`Shapeshifter`) and focused card (`Shapeshifter from Shapeshifter EP`) was also fixed. For albums with a standard `#name-section h3` heading, `It Do Go Down — s8jfou` resolved to `https://s8jfou.bandcamp.com/track/it-do-go-down-2`.
 
@@ -102,10 +102,10 @@ Version 1.2.2 decouples the detected card from URL resolution. Therefore, the po
 
 See the [CrateBit Privacy Policy](PRIVACY.md) for the complete disclosure used for Chrome Web Store distribution.
 
-There are no accounts, analytics, telemetry, remote code, or external storage. Only the saved Bandcamp track URLs are kept locally in Chrome. CrateBit does not download or cache audio. When resolving an album URL, the extension reads the public Bandcamp HTML using `fetch(..., { credentials: "omit" })` to find the individual track permalink; no saved links or user data are sent.
+There are no accounts, analytics, telemetry, remote code, or external storage. Saved Bandcamp URLs, titles, artists, albums, and dates are kept locally in Chrome. CrateBit does not download or cache audio or artwork. When resolving an album URL, the extension reads the public Bandcamp HTML using `fetch(..., { credentials: "omit" })` to find the individual track permalink; no saved records or user data are sent.
 
 The `activeTab` permission provides temporary access to the active tab only after the user invokes the extension. The `scripting` permission is used at that moment to inject the local DOM reader with `chrome.scripting.executeScript`; the extension has no permanent `host_permissions` and no always-injected `content_scripts`.
 
-The `notifications` permission is only used to display the shortcut result. The `chrome.downloads` API is exclusively used to export CSV/TXT files containing saved URLs, never metadata or music files. Loading the extension from an unpacked folder does not upload anything over the network. There is no `eval` or remote code. A DLP warning during **Load unpacked** may be triggered by the corporate agent observing the local read and should not be hidden.
+The `notifications` permission is only used to display the shortcut result. The `chrome.downloads` API is exclusively used to export CSV/TXT files containing URL, title, artist, album, and saved date—never artwork or music files. Loading the extension from an unpacked folder does not upload anything over the network. There is no `eval` or remote code. A DLP warning during **Load unpacked** may be triggered by the corporate agent observing the local read and should not be hidden.
 
 For managed use, the IT department can review the manifest's static permissions and distribute or authorize the extension and its stable ID through policy. If the agent requires an exception, it should be administered as an application or extension-folder authorization while keeping DLP policies active.

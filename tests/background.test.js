@@ -35,6 +35,8 @@ function loadBackground() {
     saveActiveTrack: async () => ({
       title: 'Song',
       artist: 'Artist',
+      album: 'Album',
+      savedAt: '2026-12-05T00:00:00.000Z',
       url: 'https://artist.bandcamp.com/track/song'
     })
   };

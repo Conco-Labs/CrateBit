@@ -110,7 +110,12 @@ async function render() {
 
 function filteredRecords() {
   const query = $('searchInput').value.trim().toLocaleLowerCase();
-  return records.filter(url => !query || url.toLocaleLowerCase().includes(query));
+  return records.filter(record =>
+    !query ||
+    [record.title, record.artist, record.album, record.url].some(value =>
+      String(value || '').toLocaleLowerCase().includes(query)
+    )
+  );
 }
 
 function renderRecords() {
@@ -126,7 +131,7 @@ function renderRecords() {
     root.append(empty);
     return;
   }
-  for (const url of visible) {
+  for (const record of visible) {
     const item = document.createElement('div');
     item.className = 'record';
     const main = document.createElement('div');
@@ -135,11 +140,19 @@ function renderRecords() {
     copy.className = 'record-copy';
     const title = document.createElement('a');
     title.className = 'record-title';
-    title.textContent = url;
-    title.href = url;
+    title.textContent = record.title || record.url;
+    title.href = record.url;
     title.target = '_blank';
     title.rel = 'noopener noreferrer';
-    copy.append(title);
+    const artist = document.createElement('div');
+    artist.className = 'record-artist';
+    artist.textContent = [record.artist, record.album].filter(Boolean).join(' · ') || '';
+    artist.hidden = !artist.textContent;
+    const date = document.createElement('div');
+    date.className = 'record-date';
+    date.textContent = formatSavedDate(record.savedAt);
+    date.hidden = !date.textContent;
+    copy.append(title, artist, date);
     const platform = document.createElement('div');
     platform.className = 'record-platform';
     const platformName = document.createElement('span');
@@ -155,18 +168,23 @@ function renderRecords() {
     deleteIcon.width = 24;
     deleteIcon.height = 24;
     remove.append(deleteIcon);
-    remove.title = `Delete ${url}`;
-    remove.setAttribute('aria-label', `Delete ${url}`);
-    remove.addEventListener('click', () => deleteOne(url));
+    remove.title = `Delete ${record.title || record.url}`;
+    remove.setAttribute('aria-label', `Delete ${record.title || record.url}`);
+    remove.addEventListener('click', () => deleteOne(record.url));
     main.append(copy, platform, remove);
     item.append(main);
     root.append(item);
   }
 }
 
+function formatSavedDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.valueOf()) ? '' : date.toLocaleDateString();
+}
+
 async function deleteOne(url) {
-  if (!confirm(`Delete this saved link?\n\n${url}`)) return;
-  await setTracks(chrome, records.filter(record => record !== url));
+  if (!confirm(`Delete this saved track?\n\n${url}`)) return;
+  await setTracks(chrome, records.filter(record => record.url !== url));
   await render();
   setStatus('Link deleted.');
 }
@@ -177,11 +195,19 @@ async function exportAs(type) {
   let mime;
   let filename;
   if (type === 'csv') {
-    data = ['url', ...records.map(url => `"${url.replaceAll('"', '""')}"`)].join('\r\n');
+    const quote = value => `"${String(value ?? '').replaceAll('"', '""')}"`;
+    const headers = ['saved_at', 'title', 'artist', 'album', 'url'];
+    data = [headers.join(','), ...records.map(record => [
+      record.savedAt, record.title, record.artist, record.album, record.url
+    ].map(quote).join(','))].join('\r\n');
     mime = 'text/csv;charset=utf-8';
     filename = 'cratebit.csv';
   } else {
-    data = records.join('\n');
+    data = records.map(record =>
+      `${record.artist ? `${record.artist} — ` : ''}${record.title || record.url}` +
+      `${record.album ? `\n${record.album}` : ''}\n${record.url}` +
+      `${record.savedAt ? `\n${record.savedAt}` : ''}`
+    ).join('\n\n');
     mime = 'text/plain;charset=utf-8';
     filename = 'cratebit.txt';
   }

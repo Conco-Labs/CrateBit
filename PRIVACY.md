@@ -4,7 +4,7 @@ Last updated: December 5, 2026
 
 CrateBit is a Chrome extension designed exclusively for Bandcamp. It detects the track playing in the active Bandcamp tab and lets the user bookmark that track's individual Bandcamp URL.
 
-**The only user data persisted by CrateBit is the individual Bandcamp track URL. CrateBit does not store title, artist, album, cover artwork, dates, audio, or any other track data.** Playback and purchases remain on Bandcamp.
+**CrateBit persists only the individual Bandcamp track URL, title, artist, album, and saved date. It does not store cover artwork, audio, page URLs, or any other track data.** Playback and purchases remain on Bandcamp.
 
 ## Data handled by the extension
 
@@ -13,7 +13,7 @@ CrateBit reads the following information temporarily to identify the current tra
 - The URL of the active Bandcamp page.
 - Temporary track metadata exposed by Bandcamp, such as title, artist, album, artwork URL, and the individual track URL.
 
-Only the individual Bandcamp track URL is stored in the browser using `chrome.storage.local`. Titles, artist names, album names, artwork URLs, dates, page URLs, and audio data are not persisted in the collection. The current cover image may be displayed temporarily by the browser, but it is not saved. Stored URLs remain associated with the user's Chrome profile and are not sent to the CrateBit developer.
+Each local record contains the individual Bandcamp track URL, title, artist, album, and saved date in `chrome.storage.local`. Artwork URLs, artwork files, page URLs, audio data, and other player metadata are not persisted. The current cover image may be displayed temporarily by the browser, but it is not saved. Stored records remain associated with the user's Chrome profile and are not sent to the CrateBit developer.
 
 ## Network access
 
@@ -25,7 +25,7 @@ That request is made directly to Bandcamp with no credentials and no collection 
 
 ## Data export
 
-When the user explicitly chooses an export, CrateBit creates a CSV or TXT file containing only the saved Bandcamp track URLs. The Chrome downloads API writes that text file locally. The extension does not upload the export or include metadata or audio files.
+When the user explicitly chooses an export, CrateBit creates a CSV or TXT file containing the saved URL, title, artist, album, and saved date. The Chrome downloads API writes that text file locally. The extension does not upload the export or include artwork or audio files.
 
 ## Data collection, sale, and sharing
 
@@ -44,8 +44,8 @@ Users can delete individual link records or clear the complete local collection 
 
 ## Permissions
 
-- `storage`: Saves only the user's Bandcamp track URLs locally in Chrome.
-- `downloads`: Creates CSV or TXT URL-list exports only after the user requests one.
+- `storage`: Saves the user's Bandcamp track URL, title, artist, album, and saved date locally in Chrome.
+- `downloads`: Creates CSV or TXT exports with those five fields only after the user requests one.
 - `notifications`: Shows the result of saving a track URL with the keyboard shortcut.
 - `activeTab`: Grants temporary access to the active tab after the user explicitly invokes CrateBit.
 - `scripting`: Injects the extension's bundled reader into the active Bandcamp tab for that invocation only.

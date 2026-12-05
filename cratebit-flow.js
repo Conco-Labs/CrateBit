@@ -239,31 +239,50 @@
     return { tab, observed, track };
   }
 
-  function trackUrls(value) {
+  function normalizeStoredRecord(value) {
+    const source = typeof value === 'string'
+      ? { url: value }
+      : value;
+    if (!isBandcampTrackUrl(source?.url || '')) return null;
+    const url = new URL(source.url);
+    url.search = '';
+    url.hash = '';
+    return {
+      url: url.href,
+      title: cleanText(source.title),
+      artist: cleanText(source.artist),
+      album: cleanText(source.album),
+      savedAt: cleanText(source.savedAt)
+    };
+  }
+
+  function trackRecords(value) {
     if (!Array.isArray(value)) return [];
-    return [...new Set(value.map(record => {
-      const url = typeof record === 'string' ? record : record?.url;
-      if (!isBandcampTrackUrl(url)) return '';
-      const parsed = new URL(url);
-      parsed.search = '';
-      parsed.hash = '';
-      return parsed.href;
-    }).filter(Boolean))];
+    const records = new Map();
+    for (const valueRecord of value) {
+      const record = normalizeStoredRecord(valueRecord);
+      if (record && !records.has(record.url)) records.set(record.url, record);
+    }
+    return [...records.values()];
   }
 
   async function saveActiveTrack(chromeApi, fetchFn) {
     const { tab, observed, track } = await prepareActiveTrack(chromeApi, fetchFn);
     await ensureTrackStillActive(chromeApi, tab.id, observed);
-    const tracks = trackUrls(await getTracks(chromeApi));
-    tracks.unshift(track.trackUrl);
-    await setTracks(chromeApi, [...new Set(tracks)]);
-    return {
+    const record = {
+      url: track.trackUrl,
       title: track.title,
       artist: track.artist || '',
-      album: track.album || '',
-      platform: track.platform,
-      url: track.trackUrl
+      album: track.album || resolutionAlbum(track),
+      savedAt: new Date().toISOString()
     };
+    const tracks = trackRecords(await getTracks(chromeApi));
+    await setTracks(chromeApi, [record, ...tracks.filter(item => item.url !== record.url)]);
+    return record;
+  }
+
+  function resolutionAlbum(track) {
+    return track.permalinkResolution?.albumName || '';
   }
 
   async function getTracks(chromeApi) {
@@ -272,19 +291,24 @@
       'musicBookmarks'
     ]);
     if (Array.isArray(crateBitTracks)) {
-      const urls = trackUrls(crateBitTracks);
-      if (crateBitTracks.some(record => typeof record !== 'string')) {
-        await chromeApi.storage.local.set({ crateBitTracks: urls });
+      const records = trackRecords(crateBitTracks);
+      const hasExtraData = crateBitTracks.some(record => {
+        if (typeof record !== 'object' || record === null) return true;
+        const keys = Object.keys(record).sort().join(',');
+        return keys !== 'album,artist,savedAt,title,url';
+      });
+      if (hasExtraData) {
+        await chromeApi.storage.local.set({ crateBitTracks: records });
       }
-      return urls;
+      return records;
     }
-    const urls = trackUrls(musicBookmarks);
-    if (urls.length) await chromeApi.storage.local.set({ crateBitTracks: urls });
-    return urls;
+    const records = trackRecords(musicBookmarks);
+    if (records.length) await chromeApi.storage.local.set({ crateBitTracks: records });
+    return records;
   }
 
   async function setTracks(chromeApi, tracks) {
-    await chromeApi.storage.local.set({ crateBitTracks: trackUrls(tracks) });
+    await chromeApi.storage.local.set({ crateBitTracks: trackRecords(tracks) });
   }
 
   const api = {
@@ -296,7 +320,8 @@
     resolveTrackIfNeeded,
     prepareActiveTrack,
     saveActiveTrack,
-    trackUrls,
+    normalizeStoredRecord,
+    trackRecords,
     getTracks,
     setTracks
   };

@@ -120,7 +120,7 @@ test('uses structured tralbum trackinfo as the primary permalink source', () => 
   });
 });
 
-test('the shared command flow stores only the resolved URL', async () => {
+test('the shared command flow stores URL and display metadata without artwork', async () => {
   const track = {
     platform: 'Bandcamp',
     title: 'It Do Go Down',
@@ -160,9 +160,15 @@ test('the shared command flow stores only the resolved URL', async () => {
   );
   assert.equal(entry.url, 'https://s8jfou.bandcamp.com/track/it-do-go-down-2');
   assert.equal(entry.title, 'It Do Go Down');
-  assert.deepEqual(storage.crateBitTracks, [
-    'https://s8jfou.bandcamp.com/track/it-do-go-down-2'
+  assert.equal(storage.crateBitTracks.length, 1);
+  assert.deepEqual(Object.keys(storage.crateBitTracks[0]).sort(), [
+    'album', 'artist', 'savedAt', 'title', 'url'
   ]);
+  assert.equal(storage.crateBitTracks[0].url, 'https://s8jfou.bandcamp.com/track/it-do-go-down-2');
+  assert.equal(storage.crateBitTracks[0].title, 'It Do Go Down');
+  assert.equal(storage.crateBitTracks[0].artist, 's8jfou');
+  assert.equal(storage.crateBitTracks[0].album, 'Dognip');
+  assert.equal(storage.crateBitTracks[0].artworkUrl, undefined);
 });
 
 test('migrates legacy tracks once without deleting them', async () => {
@@ -184,8 +190,20 @@ test('migrates legacy tracks once without deleting them', async () => {
       }
     }
   };
-  assert.deepEqual(await getTracks(chromeApi), [legacyUrl]);
-  assert.deepEqual(await getTracks(chromeApi), [legacyUrl]);
+  assert.deepEqual(await getTracks(chromeApi), [{
+    url: legacyUrl,
+    title: 'Legacy Track',
+    artist: '',
+    album: '',
+    savedAt: ''
+  }]);
+  assert.deepEqual(await getTracks(chromeApi), [{
+    url: legacyUrl,
+    title: 'Legacy Track',
+    artist: '',
+    album: '',
+    savedAt: ''
+  }]);
   assert.equal(writes.length, 1);
   assert.deepEqual(storage.musicBookmarks, legacy);
   assert.notStrictEqual(storage.crateBitTracks, storage.musicBookmarks);
