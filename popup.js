@@ -2,6 +2,7 @@ const $ = id => document.getElementById(id);
 const { readTrackFromTab, activeTab, saveActiveTrack, getTracks, setTracks } =
   globalThis.CrateBitFlow;
 let records = [];
+let activeTrack = null;
 const NORMAL_ICON = {
   16: 'assets/icons/cratebit-normal-16.png',
   32: 'assets/icons/cratebit-normal-32.png',
@@ -53,6 +54,7 @@ async function loadCurrentTrack() {
       'No song was identified in the active player.'
     );
     showTrackCard(track);
+    activeTrack = track;
     $('playerState').hidden = false;
     $('library').hidden = false;
     $('noPlayerState').hidden = true;
@@ -105,17 +107,58 @@ function toggleSearch() {
 
 async function render() {
   records = await getTracks(chrome);
+  const activeUrl = trackUrl(activeTrack);
+  if (activeUrl) {
+    const matchingIndex = records.findIndex(record => record.url === activeUrl);
+    if (matchingIndex >= 0 && missingMetadata(records[matchingIndex])) {
+      records[matchingIndex] = {
+        url: activeUrl,
+        title: activeTrack.title || '',
+        artist: activeTrack.artist || '',
+        album: activeTrack.album || '',
+        savedAt: records[matchingIndex].savedAt || new Date().toISOString()
+      };
+      await setTracks(chrome, records);
+    }
+  }
   renderRecords();
+}
+
+function trackUrl(track) {
+  return track?.url || track?.trackUrl || '';
+}
+
+function missingMetadata(record) {
+  return !record.title || !record.artist || !record.album;
+}
+
+function fallbackRecordMetadata(record) {
+  try {
+    const url = new URL(record.url);
+    const slug = decodeURIComponent(url.pathname.split('/').filter(Boolean).at(-1) || '');
+    const title = titleCase(slug.replace(/-\d+$/, '').replaceAll('-', ' '));
+    const artist = titleCase(url.hostname.replace(/\.bandcamp\.com$/i, '').split('.')[0].replaceAll('-', ' '));
+    return { title, artist, album: record.album || '' };
+  } catch {
+    return { title: record.title || record.url, artist: record.artist || '', album: record.album || '' };
+  }
+}
+
+function titleCase(value) {
+  return String(value || '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/\b\w/g, character => character.toLocaleUpperCase());
 }
 
 function filteredRecords() {
   const query = $('searchInput').value.trim().toLocaleLowerCase();
-  return records.filter(record =>
-    !query ||
-    [record.title, record.artist, record.album, record.url].some(value =>
+  return records.filter(record => {
+    const display = missingMetadata(record) ? fallbackRecordMetadata(record) : record;
+    return !query || [display.title, display.artist, display.album, record.url].some(value =>
       String(value || '').toLocaleLowerCase().includes(query)
-    )
-  );
+    );
+  });
 }
 
 function renderRecords() {
@@ -132,6 +175,7 @@ function renderRecords() {
     return;
   }
   for (const record of visible) {
+    const display = missingMetadata(record) ? fallbackRecordMetadata(record) : record;
     const item = document.createElement('div');
     item.className = 'record';
     const main = document.createElement('div');
@@ -140,13 +184,14 @@ function renderRecords() {
     copy.className = 'record-copy';
     const title = document.createElement('a');
     title.className = 'record-title';
-    title.textContent = record.title || record.url;
+    title.textContent = display.title || record.title || record.url;
     title.href = record.url;
     title.target = '_blank';
     title.rel = 'noopener noreferrer';
     const artist = document.createElement('div');
     artist.className = 'record-artist';
-    artist.textContent = [record.artist, record.album].filter(Boolean).join(' · ') || '';
+    artist.textContent = [display.artist || record.artist, display.album || record.album]
+      .filter(Boolean).join(' · ') || '';
     artist.hidden = !artist.textContent;
     const date = document.createElement('div');
     date.className = 'record-date';
@@ -168,8 +213,8 @@ function renderRecords() {
     deleteIcon.width = 24;
     deleteIcon.height = 24;
     remove.append(deleteIcon);
-    remove.title = `Delete ${record.title || record.url}`;
-    remove.setAttribute('aria-label', `Delete ${record.title || record.url}`);
+    remove.title = `Delete ${display.title || record.title || record.url}`;
+    remove.setAttribute('aria-label', `Delete ${display.title || record.title || record.url}`);
     remove.addEventListener('click', () => deleteOne(record.url));
     main.append(copy, platform, remove);
     item.append(main);
