@@ -27,62 +27,26 @@ async function setTabIcon(tabId, detected, track = null) {
   });
 }
 
-async function refreshActiveTab(tabId) {
-  try {
-    const tab = await chrome.tabs.get(tabId);
-    if (!tab?.active) return;
-    const response = await chrome.tabs.sendMessage(tabId, {
-      type: 'CRATEBIT_READ_CURRENT'
-    });
-    await setTabIcon(
-      tabId,
-      Boolean(response?.ok && hasDetectedTrack(response.track)),
-      response?.track
-    );
-  } catch {
-    await setTabIcon(tabId, false).catch(() => {});
-  }
-}
-
-chrome.runtime.onMessage.addListener((message, sender) => {
-  if (message?.type === 'CRATEBIT_REFRESH_ACTIVE_ICON' && message.tabId) {
-    refreshActiveTab(message.tabId).catch(() => {});
-    return false;
-  }
-  if (message?.type !== 'CRATEBIT_PLAYER_STATE' || !sender.tab?.id) return false;
-  setTabIcon(sender.tab.id, hasDetectedTrack(message.track) && Boolean(message.detected), message.track)
-    .catch(() => {});
-  return false;
-});
-
-chrome.tabs.onActivated.addListener(({ tabId }) => {
-  refreshActiveTab(tabId);
-});
-
-chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-  if (changeInfo.status === 'loading' && !tab.url?.includes('bandcamp.com')) {
-    setTabIcon(tabId, false).catch(() => {});
-  }
-  if (changeInfo.status === 'complete' && tab.active) {
-    refreshActiveTab(tabId);
-  }
-});
-
 chrome.commands.onCommand.addListener(async command => {
   if (command !== 'save-current-track') return;
   try {
+    const { tab, track } = await globalThis.CrateBitFlow.readActiveTrack(
+      chrome
+    );
+    await setTabIcon(tab.id, hasDetectedTrack(track), track);
     const entry = await globalThis.CrateBitFlow.saveActiveTrack(
       chrome,
-      fetch,
-      () => crypto.randomUUID()
+      fetch
     );
-    await chrome.notifications.create(`saved-${entry.id}`, {
+    await chrome.notifications.create(`saved-${Date.now()}`, {
       type: 'basic',
       iconUrl: chrome.runtime.getURL(DETECTED_ICON[128]),
       title: 'CrateBit',
-      message: `${entry.artist ? `${entry.artist} — ` : ''}${entry.title} saved.`
+      message: `${entry.artist ? `${entry.artist} — ` : ''}${entry.title} link saved.`
     });
   } catch (error) {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab?.id) await setTabIcon(tab.id, false).catch(() => {});
     await chrome.notifications.create(`error-${Date.now()}`, {
       type: 'basic',
       iconUrl: chrome.runtime.getURL(NORMAL_ICON[128]),

@@ -136,13 +136,16 @@
 
   async function readTrackFromTab(chromeApi, tab) {
     try {
-      const response = await chromeApi.tabs.sendMessage(tab.id, {
-        type: 'CRATEBIT_READ_CURRENT'
+      await chromeApi.scripting.executeScript({
+        target: { tabId: tab.id },
+        files: ['cratebit-core.js', 'content.js']
       });
-      if (!response?.ok || !response.track) {
-        throw new Error(response?.error || 'The reader script did not return any information.');
-      }
-      return response.track;
+      const [result] = await chromeApi.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: () => globalThis.__CrateBitReadCurrent()
+      });
+      if (!result?.result) throw new Error('The reader script did not return any information.');
+      return result.result;
     } catch (error) {
       const detail = error?.message || String(error);
       throw new Error(
@@ -236,25 +239,31 @@
     return { tab, observed, track };
   }
 
-  async function saveActiveTrack(chromeApi, fetchFn, idFactory) {
+  function trackUrls(value) {
+    if (!Array.isArray(value)) return [];
+    return [...new Set(value.map(record => {
+      const url = typeof record === 'string' ? record : record?.url;
+      if (!isBandcampTrackUrl(url)) return '';
+      const parsed = new URL(url);
+      parsed.search = '';
+      parsed.hash = '';
+      return parsed.href;
+    }).filter(Boolean))];
+  }
+
+  async function saveActiveTrack(chromeApi, fetchFn) {
     const { tab, observed, track } = await prepareActiveTrack(chromeApi, fetchFn);
     await ensureTrackStillActive(chromeApi, tab.id, observed);
-    const entry = {
-      id: idFactory(),
-      savedAt: new Date().toISOString(),
+    const tracks = trackUrls(await getTracks(chromeApi));
+    tracks.unshift(track.trackUrl);
+    await setTracks(chromeApi, [...new Set(tracks)]);
+    return {
       title: track.title,
       artist: track.artist || '',
       album: track.album || '',
-      artworkUrl: track.artworkUrl || '',
       platform: track.platform,
-      url: track.trackUrl,
-      pageUrl: tab.url || track.canonicalUrl || '',
-      urlSource: track.trackUrlSource || 'player'
+      url: track.trackUrl
     };
-    const tracks = await getTracks(chromeApi);
-    tracks.unshift(entry);
-    await setTracks(chromeApi, tracks);
-    return entry;
   }
 
   async function getTracks(chromeApi) {
@@ -262,16 +271,20 @@
       'crateBitTracks',
       'musicBookmarks'
     ]);
-    if (Array.isArray(crateBitTracks)) return crateBitTracks;
-    const legacy = Array.isArray(musicBookmarks) ? musicBookmarks : [];
-    if (legacy.length) {
-      await chromeApi.storage.local.set({ crateBitTracks: legacy.map(track => ({ ...track })) });
+    if (Array.isArray(crateBitTracks)) {
+      const urls = trackUrls(crateBitTracks);
+      if (crateBitTracks.some(record => typeof record !== 'string')) {
+        await chromeApi.storage.local.set({ crateBitTracks: urls });
+      }
+      return urls;
     }
-    return [...legacy];
+    const urls = trackUrls(musicBookmarks);
+    if (urls.length) await chromeApi.storage.local.set({ crateBitTracks: urls });
+    return urls;
   }
 
   async function setTracks(chromeApi, tracks) {
-    await chromeApi.storage.local.set({ crateBitTracks: tracks });
+    await chromeApi.storage.local.set({ crateBitTracks: trackUrls(tracks) });
   }
 
   const api = {
@@ -283,6 +296,7 @@
     resolveTrackIfNeeded,
     prepareActiveTrack,
     saveActiveTrack,
+    trackUrls,
     getTracks,
     setTracks
   };

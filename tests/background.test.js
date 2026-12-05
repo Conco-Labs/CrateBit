@@ -12,13 +12,9 @@ function loadBackground() {
       setTitle: async value => titles.push(value)
     },
     tabs: {
-      get: async id => ({ id, active: true }),
-      sendMessage: async () => ({ ok: true, track: { title: 'Song', artist: 'Artist' } }),
-      onActivated: { addListener: listener => { listeners.activated = listener; } },
-      onUpdated: { addListener: listener => { listeners.updated = listener; } }
+      query: async () => [{ id: 7, active: true }]
     },
     runtime: {
-      onMessage: { addListener: listener => { listeners.message = listener; } },
       onInstalled: { addListener: listener => { listeners.installed = listener; } },
       getURL: value => `chrome-extension://test/${value}`
     },
@@ -32,10 +28,14 @@ function loadBackground() {
   global.chrome = chromeMock;
   global.importScripts = () => {};
   global.CrateBitFlow = {
+    readActiveTrack: async () => ({
+      tab: { id: 7, active: true },
+      track: { title: 'Song', artist: 'Artist' }
+    }),
     saveActiveTrack: async () => ({
-      id: 'id',
       title: 'Song',
-      artist: 'Artist'
+      artist: 'Artist',
+      url: 'https://artist.bandcamp.com/track/song'
     })
   };
   const backgroundPath = require.resolve('../cratebit-background.js');
@@ -44,33 +44,17 @@ function loadBackground() {
   return { listeners, icons, titles, notifications };
 }
 
-test('content player state switches the toolbar icon without an artist', async () => {
+test('keyboard command switches the toolbar icon during detection', async () => {
   const { listeners, icons, titles } = loadBackground();
-  listeners.message({
-    type: 'CRATEBIT_PLAYER_STATE',
-    detected: true,
-    track: { title: 'Lockjaw' }
-  }, { tab: { id: 7 } });
-  await new Promise(resolve => setImmediate(resolve));
+  await listeners.command('save-current-track');
   assert.match(icons[0].path[16], /cratebit-detected-16\.png$/);
   assert.equal(icons[0].tabId, 7);
-  assert.match(titles[0].title, /Lockjaw/);
-});
-
-test('popup requests an icon refresh for its active tab', async () => {
-  const { listeners, icons } = loadBackground();
-  listeners.message({
-    type: 'CRATEBIT_REFRESH_ACTIVE_ICON',
-    tabId: 11
-  }, {});
-  await new Promise(resolve => setImmediate(resolve));
-  assert.equal(icons[0].tabId, 11);
-  assert.match(icons[0].path[16], /cratebit-detected-16\.png$/);
+  assert.match(titles[0].title, /Song — Artist/);
 });
 
 test('keyboard command saves and reports the result', async () => {
   const { listeners, notifications } = loadBackground();
   await listeners.command('save-current-track');
   assert.equal(notifications.length, 1);
-  assert.match(notifications[0].options.message, /Artist — Song saved/);
+  assert.match(notifications[0].options.message, /Artist — Song link saved/);
 });

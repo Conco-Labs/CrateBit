@@ -2,28 +2,13 @@
   "manifest_version": 3,
   "name": "CrateBit",
   "version": "1.0.0",
-  "description": "CrateBit detects the track playing on Bandcamp and lets you quickly save track URL to a private local collection.",
+  "description": "CrateBit detects the track playing on Bandcamp and saves only its individual track URL to a private local collection.",
   "permissions": [
     "storage",
     "downloads",
-    "notifications"
-  ],
-  "host_permissions": [
-    "https://bandcamp.com/*",
-    "https://*.bandcamp.com/*"
-  ],
-  "content_scripts": [
-    {
-      "matches": [
-        "https://bandcamp.com/*",
-        "https://*.bandcamp.com/*"
-      ],
-      "js": [
-        "cratebit-core.js",
-        "content.js"
-      ],
-      "run_at": "document_idle"
-    }
+    "notifications",
+    "activeTab",
+    "scripting"
   ],
   "background": {
     "service_worker": "cratebit-background.js"

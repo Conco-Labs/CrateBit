@@ -2,13 +2,24 @@ const $ = id => document.getElementById(id);
 const { readTrackFromTab, activeTab, saveActiveTrack, getTracks, setTracks } =
   globalThis.CrateBitFlow;
 let records = [];
+const NORMAL_ICON = {
+  16: 'assets/icons/cratebit-normal-16.png',
+  32: 'assets/icons/cratebit-normal-32.png',
+  48: 'assets/icons/cratebit-normal-48.png',
+  128: 'assets/icons/cratebit-normal-128.png'
+};
+const DETECTED_ICON = {
+  16: 'assets/icons/cratebit-detected-16.png',
+  32: 'assets/icons/cratebit-detected-32.png',
+  48: 'assets/icons/cratebit-detected-48.png',
+  128: 'assets/icons/cratebit-detected-128.png'
+};
 
 document.addEventListener('DOMContentLoaded', async () => {
   $('saveBtn').onclick = saveCurrent;
   $('refreshBtn').onclick = render;
   $('searchToggleBtn').onclick = toggleSearch;
   $('searchInput').oninput = renderRecords;
-  $('platformFilter').onchange = renderRecords;
   $('csvBtn').onclick = () => exportAs('csv');
   $('txtBtn').onclick = () => exportAs('txt');
   $('clearBtn').onclick = clearAll;
@@ -22,15 +33,14 @@ async function saveCurrent() {
   button.disabled = true;
   button.textContent = 'SAVING…';
   try {
-    const entry = await saveActiveTrack(chrome, fetch, () => crypto.randomUUID());
-    setStatus('TRACK SAVED.');
-    showTrackCard(entry);
+    await saveActiveTrack(chrome, fetch);
+    setStatus('TRACK LINK SAVED.');
     await render();
   } catch (error) {
     setStatus(error.message || 'Error detecting the player.', true);
   } finally {
     button.disabled = false;
-    button.textContent = '+ SAVE TO CRATE';
+    button.textContent = '+ SAVE LINK TO CRATE';
   }
 }
 
@@ -46,18 +56,27 @@ async function loadCurrentTrack() {
     $('playerState').hidden = false;
     $('library').hidden = false;
     $('noPlayerState').hidden = true;
-    chrome.runtime.sendMessage({
-      type: 'CRATEBIT_REFRESH_ACTIVE_ICON',
-      tabId: tab.id
-    }).catch(() => {});
+    await setPopupIcon(tab.id, true, track);
     return true;
   } catch (error) {
     $('playerState').hidden = true;
     $('library').hidden = true;
     $('noPlayerState').hidden = false;
     records = [];
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab?.id) await setPopupIcon(tab.id, false);
     return false;
   }
+}
+
+async function setPopupIcon(tabId, detected, track = null) {
+  await chrome.action.setIcon({ tabId, path: detected ? DETECTED_ICON : NORMAL_ICON });
+  await chrome.action.setTitle({
+    tabId,
+    title: detected && track?.title
+      ? `CrateBit · ${track.title}${track.artist ? ` — ${track.artist}` : ''}`
+      : 'CrateBit'
+  });
 }
 
 function showTrackCard(track) {
@@ -86,29 +105,12 @@ function toggleSearch() {
 
 async function render() {
   records = await getTracks(chrome);
-  updatePlatformFilter();
   renderRecords();
-}
-
-function updatePlatformFilter() {
-  const current = $('platformFilter').value;
-  const platforms = [...new Set(records.map(record => record.platform).filter(Boolean))].sort();
-  $('platformFilter').replaceChildren(new Option('ALL', ''));
-  for (const platform of platforms) {
-    $('platformFilter').add(new Option(platform.toUpperCase(), platform));
-  }
-  $('platformFilter').value = platforms.includes(current) ? current : '';
 }
 
 function filteredRecords() {
   const query = $('searchInput').value.trim().toLocaleLowerCase();
-  const platform = $('platformFilter').value;
-  return records.filter(record =>
-    (!platform || record.platform === platform) &&
-    (!query || [record.title, record.artist, record.album].some(value =>
-      String(value || '').toLocaleLowerCase().includes(query)
-    ))
-  );
+  return records.filter(url => !query || url.toLocaleLowerCase().includes(query));
 }
 
 function renderRecords() {
@@ -124,7 +126,7 @@ function renderRecords() {
     root.append(empty);
     return;
   }
-  for (const record of visible) {
+  for (const url of visible) {
     const item = document.createElement('div');
     item.className = 'record';
     const main = document.createElement('div');
@@ -133,21 +135,15 @@ function renderRecords() {
     copy.className = 'record-copy';
     const title = document.createElement('a');
     title.className = 'record-title';
-    title.textContent = record.title;
-    title.href = record.url;
+    title.textContent = url;
+    title.href = url;
     title.target = '_blank';
     title.rel = 'noopener noreferrer';
-    const artist = document.createElement('div');
-    artist.className = 'record-artist';
-    artist.textContent = record.artist || 'Unknown artist';
-    const date = document.createElement('div');
-    date.className = 'record-date';
-    date.textContent = formatSavedDate(record.savedAt);
-    copy.append(title, artist, date);
+    copy.append(title);
     const platform = document.createElement('div');
     platform.className = 'record-platform';
     const platformName = document.createElement('span');
-    platformName.textContent = record.platform || 'LINK';
+    platformName.textContent = 'Bandcamp';
     platform.append(platformName);
     const remove = document.createElement('button');
     remove.type = 'button';
@@ -159,46 +155,33 @@ function renderRecords() {
     deleteIcon.width = 24;
     deleteIcon.height = 24;
     remove.append(deleteIcon);
-    remove.title = `Delete ${record.title}`;
-    remove.setAttribute('aria-label', `Delete ${record.title}`);
-    remove.addEventListener('click', () => deleteOne(record.id, record.title));
+    remove.title = `Delete ${url}`;
+    remove.setAttribute('aria-label', `Delete ${url}`);
+    remove.addEventListener('click', () => deleteOne(url));
     main.append(copy, platform, remove);
     item.append(main);
     root.append(item);
   }
 }
 
-function formatSavedDate(value) {
-  const date = new Date(value);
-  return Number.isNaN(date.valueOf()) ? '' : date.toLocaleDateString();
-}
-
-async function deleteOne(id, title) {
-  if (!id) return setStatus('This bookmark cannot be identified for deletion.', true);
-  if (!confirm(`Delete “${title}” from the saved songs?`)) return;
-  await setTracks(chrome, records.filter(record => record.id !== id));
+async function deleteOne(url) {
+  if (!confirm(`Delete this saved link?\n\n${url}`)) return;
+  await setTracks(chrome, records.filter(record => record !== url));
   await render();
-  setStatus('Song deleted.');
+  setStatus('Link deleted.');
 }
 
 async function exportAs(type) {
-  if (!records.length) return setStatus('There are no tracks to export.', true);
-  const quote = value => `"${String(value ?? '').replaceAll('"', '""')}"`;
+  if (!records.length) return setStatus('There are no links to export.', true);
   let data;
   let mime;
   let filename;
   if (type === 'csv') {
-    const headers = ['saved_at', 'title', 'artist', 'album', 'platform', 'url', 'page_url'];
-    data = [headers.join(','), ...records.map(record => [
-      record.savedAt, record.title, record.artist, record.album,
-      record.platform, record.url, record.pageUrl
-    ].map(quote).join(','))].join('\r\n');
+    data = ['url', ...records.map(url => `"${url.replaceAll('"', '""')}"`)].join('\r\n');
     mime = 'text/csv;charset=utf-8';
     filename = 'cratebit.csv';
   } else {
-    data = records.map(record =>
-      `${record.artist ? `${record.artist} — ` : ''}${record.title}\n${record.platform} · ${record.url}\n${record.savedAt}`
-    ).join('\n\n');
+    data = records.join('\n');
     mime = 'text/plain;charset=utf-8';
     filename = 'cratebit.txt';
   }
@@ -210,10 +193,10 @@ async function exportAs(type) {
 
 async function clearAll() {
   if (!records.length) return;
-  if (!confirm(`Delete ${records.length} saved tracks?`)) return;
+  if (!confirm(`Delete ${records.length} saved links?`)) return;
   await setTracks(chrome, []);
   await render();
-  setStatus('Bookmarks deleted.');
+  setStatus('Links deleted.');
 }
 
 function setStatus(message, error = false) {

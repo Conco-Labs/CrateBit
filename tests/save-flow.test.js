@@ -120,7 +120,7 @@ test('uses structured tralbum trackinfo as the primary permalink source', () => 
   });
 });
 
-test('the shared command flow stores the same record as the popup', async () => {
+test('the shared command flow stores only the resolved URL', async () => {
   const track = {
     platform: 'Bandcamp',
     title: 'It Do Go Down',
@@ -137,8 +137,12 @@ test('the shared command flow stores the same record as the popup', async () => 
         active: true,
         url: 'https://bandcamp.com/discover/electronic',
         title: 'Bandcamp Discover'
-      }],
-      sendMessage: async () => ({ ok: true, track })
+      }]
+    },
+    scripting: {
+      executeScript: async options => options.files
+        ? []
+        : [{ result: track }]
     },
     storage: {
       local: {
@@ -152,17 +156,18 @@ test('the shared command flow stores the same record as the popup', async () => 
   };
   const entry = await saveActiveTrack(
     chromeApi,
-    async () => ({ ok: true, text: async () => albumHtml }),
-    () => 'test-id'
+    async () => ({ ok: true, text: async () => albumHtml })
   );
-  assert.equal(entry.id, 'test-id');
   assert.equal(entry.url, 'https://s8jfou.bandcamp.com/track/it-do-go-down-2');
-  assert.equal(entry.album, 'Dognip');
-  assert.equal(storage.crateBitTracks.length, 1);
+  assert.equal(entry.title, 'It Do Go Down');
+  assert.deepEqual(storage.crateBitTracks, [
+    'https://s8jfou.bandcamp.com/track/it-do-go-down-2'
+  ]);
 });
 
 test('migrates legacy tracks once without deleting them', async () => {
-  const legacy = [{ id: 'legacy-1', title: 'Legacy Track' }];
+  const legacyUrl = 'https://artist.bandcamp.com/track/legacy';
+  const legacy = [{ id: 'legacy-1', title: 'Legacy Track', url: legacyUrl }];
   const writes = [];
   const storage = { musicBookmarks: legacy };
   const chromeApi = {
@@ -179,8 +184,8 @@ test('migrates legacy tracks once without deleting them', async () => {
       }
     }
   };
-  assert.deepEqual(await getTracks(chromeApi), legacy);
-  assert.deepEqual(await getTracks(chromeApi), legacy);
+  assert.deepEqual(await getTracks(chromeApi), [legacyUrl]);
+  assert.deepEqual(await getTracks(chromeApi), [legacyUrl]);
   assert.equal(writes.length, 1);
   assert.deepEqual(storage.musicBookmarks, legacy);
   assert.notStrictEqual(storage.crateBitTracks, storage.musicBookmarks);
